@@ -1,17 +1,17 @@
 // Version comparison: bot version X and version Y each duel the same three opponents on the same
 // seeds, as bot 1 in both, so every order lines up and the orders whose result changed can be listed.
 
-import { runDuel, flattenDuelSteps, seatOfBot } from './duel-engine.js';
+import { runDuel, flattenDuelSteps, seatOfBot, winningBotIndex } from './duel-engine.js';
+import { answerLabel } from './order-outcome-reasons.js';
 import { seedSetMember } from './random-and-hash.js';
 
 /** What one order meant for bot 1 of a duel: won, lost or nobody's, its answer and its profit. */
 export function outcomeForFirstBot(step) {
-  const seat = seatOfBot(step.playing, 0);
-  const check = step.bids[seat];
-  const verdict = step.winnerSeat === seat ? 'won' : step.winnerSeat ? 'lost' : 'none';
+  const winner = winningBotIndex(step);
+  const verdict = winner === 0 ? 'won' : winner === 1 ? 'lost' : 'none';
   return {
     verdict,
-    answer: check.status === 'pass' ? 'pass' : check.status === 'invalid' ? `${check.bid ?? '?'}✗` : String(check.bid),
+    answer: answerLabel(step.bids[seatOfBot(step.playing, 0)]),
     profit: verdict === 'won' ? step.profit : 0,
     price: step.price,
   };

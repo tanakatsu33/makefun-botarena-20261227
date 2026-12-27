@@ -1,7 +1,23 @@
 // Plain-language reasons for an order's outcome, read from one step of a duel log: why the
-// winner won, why the other bot lost, or why nobody took the order.
+// winner won, why the other bot lost, or why nobody took the order; plus the short labels for a
+// bid and a duel result that every screen shares.
 
 import { botIndexInSeat } from './duel-engine.js';
+
+/** How a checked bid is written: "14", "pass", or "30 ✗" for an invalid one. */
+export function answerLabel(check) {
+  if (check.status === 'pass') return 'pass';
+  if (check.status === 'invalid') return `${check.bid ?? '?'} ✗`;
+  return String(check.bid);
+}
+
+/** A duel's result in words: "Taktik v2 wins 125 : 91" or "Draw 40 : 40". */
+export function describeDuelResult(log) {
+  const [one, two] = log.result.totals;
+  if (log.result.draw) return `Draw ${one} : ${two}`;
+  const winner = log.bots[log.result.winnerIndex].name;
+  return `${winner} wins ${Math.max(one, two)} : ${Math.min(one, two)}`;
+}
 
 /** Why a checked bid did not count, in words, given the step it belongs to. */
 export function describeInvalidBid(check, step, capacityLeft) {

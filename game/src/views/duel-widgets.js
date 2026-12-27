@@ -1,17 +1,10 @@
 // Widgets shared by the arena and the replay: the 2 × 30 order timeline, the score-race chart,
 // and how a bid is written.
 
-import { flattenDuelSteps, seatOfBot, DUEL_RULES } from '../duel-engine.js';
+import { flattenDuelSteps, winningBotIndex, stepNumberOf } from '../duel-engine.js';
 import { h } from '../ui-dom.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-
-/** How a checked bid is written: "14", "pass", or "30 ✗" for an invalid one. */
-export function answerLabel(check) {
-  if (check.status === 'pass') return 'pass';
-  if (check.status === 'invalid') return `${check.bid ?? '?'} ✗`;
-  return String(check.bid);
-}
 
 /** The three validity tests of one bid, for display: [{ label, ok }]. Empty for a pass. */
 export function bidRuleChecks(check, step, seat) {
@@ -29,14 +22,14 @@ export function bidRuleChecks(check, step, seat) {
  * before `cursor` are resolved; the cell at `highlightIndex` (0..59) is outlined.
  */
 export function renderOrderTimeline(log, cursor, colors, onPick, highlightIndex = cursor - 1) {
-  const rows = log.playings.map((playing, p) => {
+  const rows = log.playings.map((playing) => {
     const seatA = log.bots[playing.seats.A].name;
     return h('div', { class: 'timeline-row' },
       h('div', { class: 'timeline-label' }, h('b', {}, `Playing ${playing.playing}`), h('span', { class: 'muted small' }, `seat A: ${seatA}`)),
-      h('div', { class: 'timeline-cells' }, playing.steps.map((step, i) => {
-        const k = p * DUEL_RULES.ordersPerPlaying + i;
+      h('div', { class: 'timeline-cells' }, playing.steps.map((step) => {
+        const k = stepNumberOf(step.playing, step.orderNumber) - 1;
         const resolved = k < cursor;
-        const winnerIndex = step.winnerSeat === null ? null : playing.seats[step.winnerSeat];
+        const winnerIndex = winningBotIndex(step);
         const classes = ['cell', resolved ? 'resolved' : 'pending', k === highlightIndex ? 'current' : '', resolved && winnerIndex === null ? 'nobody' : ''];
         return h('button', {
           class: classes.join(' '),
@@ -54,7 +47,7 @@ export function cumulativeTotals(log) {
   const series = [[0], [0]];
   for (const step of flattenDuelSteps(log)) {
     for (const index of [0, 1]) {
-      const gained = step.winnerSeat === seatOfBot(step.playing, index) ? step.profit : 0;
+      const gained = winningBotIndex(step) === index ? step.profit : 0;
       series[index].push(series[index].at(-1) + gained);
     }
   }
@@ -83,7 +76,7 @@ export function renderScoreRaceChart(log, cursor, colors, names, width = 600, he
     add('line', { x1: pad.left, x2: width - pad.right, y1: y(v), y2: y(v), class: 'grid-line' });
     add('text', { x: pad.left - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'axis-text' }, String(v));
   }
-  const half = DUEL_RULES.ordersPerPlaying;
+  const half = log.playings[0].steps.length;
   add('line', { x1: x(half), x2: x(half), y1: pad.top, y2: height - pad.bottom, class: 'swap-line' });
   add('text', { x: x(half) + 4, y: pad.top + 10, class: 'axis-text' }, 'seats swap');
   series.forEach((values, index) => {

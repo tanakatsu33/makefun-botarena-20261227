@@ -41,6 +41,16 @@ export function seatOfBot(playing, botIndex) {
   return botIndexInSeat(playing, 'A') === botIndex ? 'A' : 'B';
 }
 
+/** Index (0 or 1) of the bot that took a step's order, or null when nobody did. */
+export function winningBotIndex(step) {
+  return step.winnerSeat === null ? null : botIndexInSeat(step.playing, step.winnerSeat);
+}
+
+/** A step's number in the whole duel, 1..60: playing 1's orders first, then playing 2's. */
+export function stepNumberOf(playing, orderNumber) {
+  return (playing - 1) * DUEL_RULES.ordersPerPlaying + orderNumber;
+}
+
 /**
  * Checks one answer from a bot against the rules. Returns { bid, status, reason } with status
  * 'valid', 'invalid' or 'pass'. A valid bid is a whole number above cost, not above the
@@ -179,9 +189,8 @@ export function standingsAfterSteps(log, stepCount) {
       for (const s of standings) s.capacity = DUEL_RULES.startCapacity;
     }
     for (const botIndex of [0, 1]) {
-      const seat = seatOfBot(step.playing, botIndex);
-      standings[botIndex].capacity = step.capacityAfter[seat];
-      if (step.winnerSeat === seat) {
+      standings[botIndex].capacity = step.capacityAfter[seatOfBot(step.playing, botIndex)];
+      if (winningBotIndex(step) === botIndex) {
         standings[botIndex].total += step.profit;
         standings[botIndex].ordersWon += 1;
         standings[botIndex].unitsUsed += step.size;

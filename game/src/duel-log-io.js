@@ -15,8 +15,24 @@ export function exportFileName(log) {
   return `botarena-${log.seed}-${log.bots[0].id}-vs-${log.bots[1].id}-${log.logHash}.json`;
 }
 
-/** Re-applies the rules to every recorded step: bid validity, winner, capacity and score. */
+/** Downloads a duel log as its JSON file in the browser (a blob URL: nothing leaves the page). */
+export function downloadDuelLog(log) {
+  const url = URL.createObjectURL(new Blob([exportDuelLogJson(log)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = exportFileName(log);
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Re-applies the rules to every recorded step (bid validity, winner, tie-break, price, profit,
+ * capacity and score) and to the result's totals. Returns null, or the first problem in words.
+ */
 export function checkStepsFollowRules(log) {
+  const totals = [0, 0];
   for (const playing of log.playings) {
     const capacity = { A: DUEL_RULES.startCapacity, B: DUEL_RULES.startCapacity };
     const score = { A: 0, B: 0 };
@@ -29,19 +45,26 @@ export function checkStepsFollowRules(log) {
         rechecked[seat] = validateBid(answer, order, capacity[seat]);
         if (rechecked[seat].status !== recorded.status) return `playing ${playing.playing} order #${step.orderNumber}: seat ${seat} bid marked ${recorded.status}, rules say ${rechecked[seat].status}`;
       }
-      const { winnerSeat } = pickWinningSeat(rechecked);
-      if (winnerSeat !== step.winnerSeat) return `playing ${playing.playing} order #${step.orderNumber}: winner should be ${winnerSeat ?? 'nobody'}`;
+      const where = `playing ${playing.playing} order #${step.orderNumber}`;
+      const { winnerSeat, tieBreak } = pickWinningSeat(rechecked);
+      if (winnerSeat !== step.winnerSeat) return `${where}: winner should be ${winnerSeat ?? 'nobody'}`;
+      if (tieBreak !== step.tieBreak) return `${where}: tie-break flag should be ${tieBreak}`;
+      const price = winnerSeat ? rechecked[winnerSeat].bid : null;
+      const profit = winnerSeat ? price - step.size * DUEL_RULES.costPerUnit : 0;
+      if (price !== step.price || profit !== step.profit) return `${where}: price or profit does not match the winning bid`;
       if (winnerSeat) {
         capacity[winnerSeat] -= step.size;
-        score[winnerSeat] += rechecked[winnerSeat].bid - step.size * DUEL_RULES.costPerUnit;
+        score[winnerSeat] += profit;
+        totals[playing.seats[winnerSeat]] += profit;
       }
       for (const seat of ['A', 'B']) {
         if (step.capacityAfter[seat] !== capacity[seat] || step.scoreAfter[seat] !== score[seat]) {
-          return `playing ${playing.playing} order #${step.orderNumber}: seat ${seat} capacity or score does not add up`;
+          return `${where}: seat ${seat} capacity or score does not add up`;
         }
       }
     }
   }
+  if (totals[0] !== log.result?.totals?.[0] || totals[1] !== log.result?.totals?.[1]) return `result totals should be ${totals.join(' : ')}`;
   return null;
 }
 

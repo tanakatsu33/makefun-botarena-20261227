@@ -2,7 +2,7 @@
 // and the JSON export and import of a full duel log.
 
 import { BUILT_IN_BOTS, describeBotView } from '../bot-strategies.js';
-import { exportDuelLogJson, exportFileName, importDuelLogJson } from '../duel-log-io.js';
+import { exportDuelLogJson, downloadDuelLog, importDuelLogJson } from '../duel-log-io.js';
 import { replayLogForState } from './replay-view.js';
 import { h } from '../ui-dom.js';
 
@@ -35,15 +35,6 @@ export function mountDeveloperView(root, ctx) {
   const openButton = h('button', { class: 'btn primary', disabled: true }, 'Open in Replay');
   let imported = null;
 
-  function downloadExport() {
-    const url = URL.createObjectURL(new Blob([exportText], { type: 'application/json' }));
-    const link = h('a', { href: url, download: exportFileName(log) });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   function runImport() {
     const { log: parsed, checks } = importDuelLogJson(importBox.value);
     imported = parsed;
@@ -67,7 +58,7 @@ export function mountDeveloperView(root, ctx) {
       h('h1', {}, 'Duel log JSON'),
       h('div', { class: 'io-row' },
         h('span', {}, h('b', {}, `${log.bots[0].name} vs ${log.bots[1].name}`), ` · seed ${log.seed} · `, h('code', {}, `#${log.logHash}`)),
-        h('button', { class: 'btn primary', onclick: downloadExport }, 'Export JSON'),
+        h('button', { class: 'btn primary', onclick: () => downloadDuelLog(log) }, 'Export JSON'),
         h('button', { class: 'btn', onclick: () => navigator.clipboard?.writeText(exportText) }, 'Copy')),
       preview,
       h('h2', {}, 'Import'),

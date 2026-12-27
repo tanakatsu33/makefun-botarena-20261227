@@ -2,6 +2,7 @@
 // opponents on the same seeds; the score difference and every order whose result changed.
 
 import { compareBotVersions } from '../version-compare.js';
+import { stepNumberOf } from '../duel-engine.js';
 import { BUILT_IN_BOTS, findBotById } from '../bot-strategies.js';
 import { parseSeed } from '../random-and-hash.js';
 import { h, botPicker, field, formatSigned } from '../ui-dom.js';
@@ -98,7 +99,7 @@ export function renderChangedOrders(report, ctx, botX, botY) {
       h('th', {}, `${botX.name} bid`), h('th', {}, 'result'), h('th', {}, `${botY.name} bid`), h('th', {}, 'result'), h('th', {}, 'Δ pts'))),
     h('tbody', {}, report.changedOrders.map((c) => h('tr', {
       class: 'clickable',
-      onclick: () => ctx.update({ view: 'replay', botOne: botY.id, botTwo: c.opponent.id, seed: c.seed, replayStep: (c.playing - 1) * 30 + c.orderNumber, importedLog: null }),
+      onclick: () => ctx.update({ view: 'replay', botOne: botY.id, botTwo: c.opponent.id, seed: c.seed, replayStep: stepNumberOf(c.playing, c.orderNumber), importedLog: null }),
     },
       h('td', {}, c.opponent.name), h('td', {}, c.seed), h('td', {}, `${c.playing}·${c.orderNumber}`), h('td', {}, `${c.size}/${c.ceiling}`),
       h('td', {}, c.x.answer), h('td', { class: c.x.verdict }, describe(c.x)),

@@ -1,13 +1,13 @@
 // Screen 1, Arena / live duel: pick bot 1, bot 2 and a seed, then play the duel order by order
 // with play, pause, step back and step forward. Every number comes from the engine's duel log.
 
-import { runDuel, flattenDuelSteps, standingsAfterSteps, seatOfBot, DUEL_RULES } from '../duel-engine.js';
+import { runDuel, flattenDuelSteps, standingsAfterSteps, seatOfBot, winningBotIndex, DUEL_RULES } from '../duel-engine.js';
 import { BUILT_IN_BOTS, findBotById } from '../bot-strategies.js';
-import { explainOrderOutcome } from '../order-outcome-reasons.js';
+import { explainOrderOutcome, answerLabel, describeDuelResult } from '../order-outcome-reasons.js';
 import { createArenaPlayback } from '../arena-playback.js';
 import { parseSeed } from '../random-and-hash.js';
 import { h, botPicker, field, duelSideColors, seedAndHashBand } from '../ui-dom.js';
-import { renderScoreRaceChart, renderOrderTimeline, answerLabel } from './duel-widgets.js';
+import { renderScoreRaceChart, renderOrderTimeline } from './duel-widgets.js';
 
 /** Mounts the arena into `root`. Returns a dispose function that stops playback. */
 export function mountArenaView(root, ctx) {
@@ -61,11 +61,11 @@ export function mountArenaView(root, ctx) {
   };
   window.addEventListener('keydown', onKey);
 
-  function renderBotCard(index, step, standing) {
+  function renderBotCard(index, step, explanation, standing) {
     const playing = step?.playing ?? 1;
     const seat = seatOfBot(playing, index);
     const card = botCards[index];
-    const outcome = step ? explainOrderOutcome(step, names).verdicts[index] : 'none';
+    const outcome = explanation ? explanation.verdicts[index] : 'none';
     const check = step?.bids[seat];
     card.replaceChildren(
       h('div', { class: 'bot-card-head', style: { borderColor: colors[index] } },
@@ -84,7 +84,7 @@ export function mountArenaView(root, ctx) {
     );
   }
 
-  function renderOrderCard(step, cursor) {
+  function renderOrderCard(step, explanation, cursor) {
     const next = steps[cursor];
     if (!step) {
       orderCard.replaceChildren(
@@ -93,7 +93,6 @@ export function mountArenaView(root, ctx) {
         h('p', { class: 'muted small' }, `First order: size ${next.size}, ceiling ${next.ceiling}, cost ${next.cost}.`));
       return;
     }
-    const explanation = explainOrderOutcome(step, names);
     orderCard.replaceChildren(
       h('div', { class: 'order-title' }, `PLAYING ${step.playing} · ORDER #${step.orderNumber} / ${DUEL_RULES.ordersPerPlaying}`),
       h('div', { class: 'order-facts' },
@@ -116,7 +115,7 @@ export function mountArenaView(root, ctx) {
           shown.map((step) => {
             const seat0 = seatOfBot(step.playing, 0);
             const seat1 = seatOfBot(step.playing, 1);
-            const winnerIndex = step.winnerSeat === null ? null : step.winnerSeat === seat0 ? 0 : 1;
+            const winnerIndex = winningBotIndex(step);
             return h('tr', {},
               h('td', {}, `${step.playing}·${step.orderNumber}`), h('td', {}, step.size), h('td', {}, step.ceiling),
               h('td', { class: step.bids[seat0].status }, answerLabel(step.bids[seat0])),
@@ -129,15 +128,16 @@ export function mountArenaView(root, ctx) {
   function renderAtCursor() {
     const cursor = playback.cursor;
     const step = steps[cursor - 1];
+    const explanation = step ? explainOrderOutcome(step, names) : null;
     const standings = standingsAfterSteps(log, cursor);
     progress.replaceChildren(
       h('span', { class: 'identity-label' }, playback.isFinished ? 'FINISHED' : playback.isPlaying ? 'PLAYING' : 'PAUSED'),
       h('span', { class: 'progress-value' }, `${cursor} / ${steps.length}`),
-      h('span', { class: 'muted small' }, playback.isFinished ? resultLine(log) : `${names[0]} ${standings[0].total} : ${standings[1].total} ${names[1]}`));
+      h('span', { class: 'muted small' }, playback.isFinished ? describeDuelResult(log) : `${names[0]} ${standings[0].total} : ${standings[1].total} ${names[1]}`));
     playButton.textContent = playback.isPlaying ? '⏸ Pause' : '▶ Play';
-    renderBotCard(0, step, standings[0]);
-    renderBotCard(1, step, standings[1]);
-    renderOrderCard(step, cursor);
+    renderBotCard(0, step, explanation, standings[0]);
+    renderBotCard(1, step, explanation, standings[1]);
+    renderOrderCard(step, explanation, cursor);
     timeline.replaceChildren(renderOrderTimeline(log, cursor, colors, (target) => { playback.pause(); playback.seek(target); }));
     renderRecent(cursor);
     chart.replaceChildren(h('div', { class: 'panel-title' }, 'Score race (both playings)'), renderScoreRaceChart(log, cursor, colors, names));
@@ -146,12 +146,4 @@ export function mountArenaView(root, ctx) {
   playback.seek(state.step ?? 0);
   if (state.autoplay && !state.shot) playback.play();
   return () => { playback.dispose(); window.removeEventListener('keydown', onKey); };
-}
-
-/** "Taktik v2 wins 61 : 48" or "Draw 40 : 40". */
-export function resultLine(log) {
-  const [one, two] = log.result.totals;
-  if (log.result.draw) return `Draw ${one} : ${two}`;
-  const winner = log.bots[log.result.winnerIndex].name;
-  return `${winner} wins ${Math.max(one, two)} : ${Math.min(one, two)}`;
 }

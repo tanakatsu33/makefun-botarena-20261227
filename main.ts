@@ -26,8 +26,11 @@ const GATE_CAPS: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
-const EXPECTED_SCREENSHOTS = ['1-arena.jpg', '2-replay.jpg', '3-leaderboard.jpg', '4-versions.jpg'];
+/** The screenshot names, cover first, as tools/shots.json (the capture list) gives them. */
+const EXPECTED_SCREENSHOTS: string[] = (JSON.parse(readFileSync(join(repoDir, 'tools/shots.json'), 'utf8')) as Array<{ name: string }>).map((s) => s.name);
 const SCREENSHOT_SIZE = { width: 1280, height: 800 };
+/** The leaderboard run main.ts repeats to check the league is deterministic too. */
+const REFERENCE_LEAGUE = { baseSeed: 1000, seedCount: 10 };
 const REFERENCE_DUELS: Array<[string, string, number]> = [
   ['taktik-v2', 'marge', 20261227],
   ['sprint', 'zufall-fix', 1],
@@ -35,6 +38,24 @@ const REFERENCE_DUELS: Array<[string, string, number]> = [
 ];
 
 type CheckResult = { name: string; ok: boolean; lines: string[] };
+type Seat = 'A' | 'B';
+type CheckedBid = { bid: number | null; status: 'valid' | 'invalid' | 'pass'; reason: string };
+/** One step of a duel log, as game/src/duel-engine.js writes it. */
+type DuelStep = {
+  playing: number; orderNumber: number; size: number; ceiling: number; cost: number;
+  bids: Record<Seat, CheckedBid>; winnerSeat: Seat | null; tieBreak: boolean; price: number | null; profit: number;
+  capacityBefore: Record<Seat, number>; capacityAfter: Record<Seat, number>; scoreAfter: Record<Seat, number>;
+};
+
+/** The rule breaks in one duel log's steps: invalid winning bids, negative capacity, a playing not starting at 24. */
+function countRuleBreaks(steps: DuelStep[], startCapacity: number): number {
+  return steps.filter((s) => {
+    const winnerBid = s.winnerSeat ? s.bids[s.winnerSeat] : null;
+    const badWinner = winnerBid !== null && !(winnerBid.bid! > s.cost && winnerBid.bid! <= s.ceiling && s.capacityBefore[s.winnerSeat!] >= s.size);
+    const badStart = s.orderNumber === 1 && (s.capacityBefore.A !== startCapacity || s.capacityBefore.B !== startCapacity);
+    return badWinner || badStart || s.capacityAfter.A < 0 || s.capacityAfter.B < 0;
+  }).length;
+}
 
 /** Copies game/ and screenshots/ into the output directory, replacing any earlier copy. */
 function copyAppToOutput(): void {
@@ -113,34 +134,41 @@ function checkNoNetworkReferences(): CheckResult {
 
 /**
  * Loads the app's own duel engine and runs the reference duels twice: the logs must be identical,
- * and each must keep the rules (2 × 30 orders, capacities never below 0, totals = sum of profits,
- * winners' bids valid). Prints a one-line summary per duel.
+ * and each must keep the rules (2 × 30 orders, seats swapped in playing 2, every playing starting
+ * at 24 units, capacities never below 0, winners' bids valid, totals = sum of profits). Prints a
+ * one-line summary per duel, then runs the leaderboard's round-robin twice and compares hashes.
  */
 async function checkDuelEngine(): Promise<CheckResult> {
-  const engine = await import(pathToFileURL(join(repoDir, 'game/src/duel-engine.js')).href);
-  const bots = await import(pathToFileURL(join(repoDir, 'game/src/bot-strategies.js')).href);
+  const gameModule = (name: string) => import(pathToFileURL(join(repoDir, 'game/src', name)).href);
+  const engine = await gameModule('duel-engine.js');
+  const bots = await gameModule('bot-strategies.js');
+  const league = await gameModule('round-robin-league.js');
   const lines: string[] = [];
   let ok = true;
   for (const [idOne, idTwo, seed] of REFERENCE_DUELS) {
     const first = engine.runDuel(bots.findBotById(idOne), bots.findBotById(idTwo), seed);
     const second = engine.runDuel(bots.findBotById(idOne), bots.findBotById(idTwo), seed);
     const deterministic = JSON.stringify(first) === JSON.stringify(second) && engine.hashDuelLog(first) === first.logHash;
-    const steps = engine.flattenDuelSteps(first) as Array<Record<string, any>>;
-    const ruleProblems = steps.filter((s) => {
-      const winnerBid = s.winnerSeat ? s.bids[s.winnerSeat] : null;
-      return s.capacityAfter.A < 0 || s.capacityAfter.B < 0
-        || (winnerBid && !(winnerBid.bid > s.cost && winnerBid.bid <= s.ceiling && s.capacityBefore[s.winnerSeat] >= s.size));
-    }).length;
+    const steps = engine.flattenDuelSteps(first) as DuelStep[];
+    const ruleBreaks = countRuleBreaks(steps, engine.DUEL_RULES.startCapacity);
+    const seatsSwapped = first.playings[0].seats.A === 0 && first.playings[1].seats.A === 1;
     const profitSum = steps.reduce((sum, s) => sum + (s.winnerSeat ? s.profit : 0), 0);
     const totalsAddUp = profitSum === first.result.totals[0] + first.result.totals[1];
     const unsold = steps.filter((s) => s.winnerSeat === null).length;
     const ties = steps.filter((s) => s.tieBreak).length;
-    const duelOk = deterministic && steps.length === 60 && ruleProblems === 0 && totalsAddUp;
+    const duelOk = deterministic && steps.length === 60 && ruleBreaks === 0 && seatsSwapped && totalsAddUp;
     ok &&= duelOk;
     const winner = first.result.draw ? 'draw' : `${first.bots[first.result.winnerIndex].name} wins`;
     lines.push(`${duelOk ? 'ok ' : 'BAD'} seed ${seed} ${first.bots[0].name} vs ${first.bots[1].name}: #${first.logHash}, `
       + `${first.result.totals.join(':')} (${winner}), ${unsold} unsold, ${ties} seat-A ties${deterministic ? '' : ', NOT deterministic'}`);
   }
+  const runLeague = () => league.runRoundRobinLeague(bots.BUILT_IN_BOTS, REFERENCE_LEAGUE.baseSeed, REFERENCE_LEAGUE.seedCount);
+  const leagueRun = runLeague();
+  const leagueRepeats = runLeague().leagueHash === leagueRun.leagueHash;
+  ok &&= leagueRepeats;
+  const leader = leagueRun.rows[0];
+  lines.push(`${leagueRepeats ? 'ok ' : 'BAD'} league seeds ${REFERENCE_LEAGUE.baseSeed}×${REFERENCE_LEAGUE.seedCount}: ${leagueRun.duelCount} duels, `
+    + `#${leagueRun.leagueHash}, leader ${leader.bot.name} ${leader.points} pts (${leader.wins}-${leader.draws}-${leader.losses})`);
   return { name: 'duel engine', ok, lines };
 }
 

@@ -1,13 +1,13 @@
 // Arena playback: a cursor over a duel's 60 resolved orders (30 per playing) with play, pause,
 // step forward, step back and seek. It knows nothing about the page; the arena view listens.
 
-export const TOTAL_STEPS = 60;
-
 /**
- * Creates a playback over `stepCount` steps. The cursor counts resolved orders: 0 is before the
- * first order, stepCount is the finished duel. `onChange(playback)` runs after every move.
+ * Creates a playback over `stepCount` steps (a duel's 60). The cursor counts resolved orders: 0
+ * is before the first order, stepCount is the finished duel. `onChange(playback)` runs after
+ * every move.
  */
-export function createArenaPlayback({ stepCount = TOTAL_STEPS, intervalMs = 650, onChange = () => {} } = {}) {
+export function createArenaPlayback({ stepCount, intervalMs = 650, onChange = () => {} }) {
+  if (!Number.isInteger(stepCount) || stepCount < 1) throw new RangeError('createArenaPlayback needs a stepCount');
   let cursor = 0;
   let timer = null;
 

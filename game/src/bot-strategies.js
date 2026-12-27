@@ -104,8 +104,10 @@ export function describeBotView() {
     ['ordersLeft', '30..1', 'orders left in this playing, this one included'],
     ['size', '1..5', 'capacity units the order needs'],
     ['ceiling', '8..28', 'highest bid allowed'],
+    ['costPerUnit', '3', 'points of cost per capacity unit'],
     ['cost', 'number', 'your cost: 3 points × size; a valid bid is above it'],
     ['capacity', '0..24', 'your units left this playing'],
+    ['startCapacity', '24', 'units each bot starts every playing with'],
     ['score', 'number', 'your points this playing so far'],
     ['history', 'array', 'earlier orders this playing: winnerSeat and price (bids stay sealed)'],
   ];

@@ -27,7 +27,8 @@ export function mountLeaderboardView(root, ctx) {
       field('Base seed', seedInput), field('Seeds', countInput),
       h('button', { class: 'btn primary', onclick: rerun }, 'Run league'),
       h('span', { class: 'toolbar-spacer' }),
-      h('span', { class: 'muted small' }, `${league.duelCount} duels in ${elapsed.toFixed(0)} ms`)),
+      // Capture mode leaves the timing out, so the same URL always renders the same pixels.
+      h('span', { class: 'muted small' }, state.shot ? `${league.duelCount} duels run in this page` : `${league.duelCount} duels in ${elapsed.toFixed(0)} ms`)),
     h('div', { class: 'page-head' },
       h('div', {}, h('h1', {}, 'Round-robin leaderboard'),
         h('p', { class: 'muted' }, `${BUILT_IN_BOTS.length} built-in bots · ${pairCount} pairs × both seat orders × ${league.seeds.length} seeds = ${league.duelCount} duels, each 30 orders played twice with seats swapped. Win ${LEAGUE_POINTS.win} · draw ${LEAGUE_POINTS.draw} · loss ${LEAGUE_POINTS.loss}.`)),

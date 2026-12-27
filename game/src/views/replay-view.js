@@ -1,31 +1,18 @@
 // Screen 2, Replay: reopen any finished duel from its seed (or from an imported log) and step
 // through every order, with each bid's rule checks and why the order was won or lost.
 
-import { runDuel, flattenDuelSteps, standingsAfterSteps, seatOfBot, DUEL_RULES } from '../duel-engine.js';
+import { runDuel, flattenDuelSteps, standingsAfterSteps, seatOfBot, winningBotIndex, stepNumberOf, DUEL_RULES } from '../duel-engine.js';
 import { BUILT_IN_BOTS, findBotById } from '../bot-strategies.js';
-import { explainOrderOutcome } from '../order-outcome-reasons.js';
+import { explainOrderOutcome, answerLabel, describeDuelResult } from '../order-outcome-reasons.js';
 import { parseSeed } from '../random-and-hash.js';
-import { exportDuelLogJson, exportFileName } from '../duel-log-io.js';
+import { downloadDuelLog } from '../duel-log-io.js';
 import { h, botPicker, field, duelSideColors, seedAndHashBand } from '../ui-dom.js';
-import { answerLabel, bidRuleChecks, renderOrderTimeline } from './duel-widgets.js';
-import { resultLine } from './arena-view.js';
+import { bidRuleChecks, renderOrderTimeline } from './duel-widgets.js';
 
 /** The log the replay shows: an imported one when present, else the engine's run for the state. */
 export function replayLogForState(state) {
   if (state.importedLog) return state.importedLog;
   return runDuel(findBotById(state.botOne), findBotById(state.botTwo), state.seed);
-}
-
-/** Downloads a duel log as its JSON file (a blob URL: nothing leaves the page). */
-export function downloadDuelLog(log) {
-  const url = URL.createObjectURL(new Blob([exportDuelLogJson(log)], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = exportFileName(log);
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** The strip under the step detail: the log's format and size, export, import, and the bot API. */
@@ -117,7 +104,7 @@ export function mountReplayView(root, ctx) {
     position.replaceChildren(
       h('span', { class: 'identity-label' }, 'ORDER'),
       h('span', { class: 'progress-value' }, `P${step.playing} · #${step.orderNumber}`),
-      h('span', { class: 'muted small' }, `step ${stepIndex} / ${steps.length} · ${resultLine(log)}`));
+      h('span', { class: 'muted small' }, `step ${stepIndex} / ${steps.length} · ${describeDuelResult(log)}`));
     detail.replaceChildren(
       h('div', { class: 'order-title' }, `PLAYING ${step.playing} · ORDER #${step.orderNumber}`,
         h('span', { class: 'order-chips' },
@@ -144,8 +131,8 @@ export function mountReplayView(root, ctx) {
         h('tbody', {}, playing.steps.map((step) => {
           const s0 = seatOfBot(step.playing, 0);
           const s1 = seatOfBot(step.playing, 1);
-          const winner = step.winnerSeat === null ? null : playing.seats[step.winnerSeat];
-          const k = (step.playing - 1) * DUEL_RULES.ordersPerPlaying + step.orderNumber;
+          const winner = winningBotIndex(step);
+          const k = stepNumberOf(step.playing, step.orderNumber);
           return h('tr', { class: k === stepIndex ? 'current' : '', onclick: () => go(k) },
             h('td', {}, step.orderNumber), h('td', {}, step.size), h('td', {}, step.ceiling),
             h('td', { class: step.bids[s0].status }, answerLabel(step.bids[s0])),

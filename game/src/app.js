@@ -71,6 +71,16 @@ export function queryFromState(state) {
   return `?${q}`;
 }
 
+/**
+ * Whether the arena keeps autoplaying after a state change: only when the change names no arena
+ * cursor and stays on the same screen (moving to a cursor, or to another screen, pauses it).
+ */
+export function autoplayAfterUpdate(state, partial) {
+  if (partial.step !== undefined) return false;
+  const nextView = partial.view ?? state.view;
+  return state.autoplay && nextView === state.view;
+}
+
 /** Starts the app in the page: nav, first screen, and back/forward handling. */
 export function startBotArena() {
   const screenRoot = document.getElementById('screen');
@@ -85,8 +95,7 @@ export function startBotArena() {
     get lastLog() { return lastLog; },
     rememberLog(log) { lastLog = log; },
     update(partial) {
-      const nextView = partial.view ?? state.view;
-      state = { ...state, ...partial, autoplay: partial.step === undefined ? state.autoplay && nextView === state.view : false };
+      state = { ...state, ...partial, autoplay: autoplayAfterUpdate(state, partial) };
       history.pushState(null, '', queryFromState(state));
       mountScreen();
     },
