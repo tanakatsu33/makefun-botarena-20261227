@@ -1,0 +1,6 @@
+[
+  { "name": "1-arena.jpg", "query": "?view=arena&a=taktik-v2&b=marge&seed=20261227&step=41&shot=1" },
+  { "name": "2-replay.jpg", "query": "?view=replay&a=taktik-v2&b=marge&seed=20261227&rstep=37&shot=1" },
+  { "name": "3-leaderboard.jpg", "query": "?view=leaderboard&a=taktik-v2&b=marge&seed=20261227&lseed=1000&lseeds=10&shot=1" },
+  { "name": "4-versions.jpg", "query": "?view=versions&a=taktik-v2&b=marge&seed=20261227&x=taktik-v1&y=taktik-v2&opp=sprint,marge,zufall-fix&vseed=500&vseeds=8&shot=1" }
+]

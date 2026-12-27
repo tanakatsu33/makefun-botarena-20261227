@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BotArena</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">◆</span>
+      <span class="brand-name">BotArena</span>
+      <span class="brand-sub">sealed-bid delivery duels</span>
+    </div>
+    <nav id="nav" class="nav" aria-label="Screens"></nav>
+    <div class="rules-pill" title="The duel's rules">30 orders × 2 · seats swap · 24 units · cost 3/unit · lowest valid bid wins · tie → seat A</div>
+  </header>
+  <main id="screen" class="screen"></main>
+  <noscript>BotArena needs JavaScript. Serve this folder with any static server (for example <code>npx serve game</code>) and open it in Chrome.</noscript>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
